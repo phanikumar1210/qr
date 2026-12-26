@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Only inline script/style from this file; images from http(s) only; nothing else may load. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: http:; base-uri 'none'; form-action 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Details</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #f4f5f7; color: #222; }
+    main { max-width: 640px; margin: 0 auto; padding: 16px; }
+    .card { background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,.08); overflow: hidden; }
+    img { display: block; width: 100%; height: auto; background: #eee; }
+    .details { padding: 16px; }
+    .row { display: flex; gap: 8px; padding: 10px 0; border-bottom: 1px solid #eee; word-break: break-word; }
+    .row:last-child { border-bottom: none; }
+    .key { font-weight: 600; min-width: 35%; }
+    .link { display: block; padding: 12px 16px; word-break: break-all; color: #4f6ef7; }
+    .error { padding: 24px; text-align: center; color: #c33; }
+  </style>
+</head>
+<body>
+  <main id="app"></main>
+  <script>
+    // Data arrives in the URL fragment (#...), which browsers never send to the server.
+    // Format: base64url(JSON {u: link, d: [[key, value], ...]})
+    (function () {
+      var app = document.getElementById('app');
+
+      function el(tag, cls, text) {
+        var n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text != null) n.textContent = text; // textContent only: never interpret data as HTML
+        return n;
+      }
+
+      function fail(msg) {
+        app.replaceChildren(el('p', 'error', msg));
+      }
+
+      function decode(hash) {
+        var b64 = hash.replace(/-/g, '+').replace(/_/g, '/');
+        var bin = atob(b64);
+        var bytes = Uint8Array.from(bin, function (c) { return c.charCodeAt(0); });
+        return JSON.parse(new TextDecoder().decode(bytes));
+      }
+
+      var data;
+      try {
+        data = decode(location.hash.slice(1));
+      } catch (e) {
+        return fail('This QR code link is invalid or incomplete.');
+      }
+
+      var link;
+      try {
+        link = new URL(data.u);
+        if (!/^https?:$/.test(link.protocol)) throw 0;
+      } catch (e) {
+        return fail('This QR code does not contain a valid http(s) link.');
+      }
+
+      var card = el('div', 'card');
+      var img = el('img');
+      img.alt = 'Image';
+      img.src = link.href;
+      // If the link is not an image, replace it with a clickable link instead.
+      img.onerror = function () {
+        var a = el('a', 'link', link.href);
+        a.href = link.href;
+        a.rel = 'noopener noreferrer';
+        img.replaceWith(a);
+      };
+      card.appendChild(img);
+
+      var rows = Array.isArray(data.d) ? data.d : [];
+      if (rows.length) {
+        var details = el('div', 'details');
+        rows.forEach(function (pair) {
+          var row = el('div', 'row');
+          if (pair[0]) row.appendChild(el('span', 'key', String(pair[0])));
+          row.appendChild(el('span', 'value', String(pair[1] || '')));
+          details.appendChild(row);
+        });
+        card.appendChild(details);
+      }
+
+      app.replaceChildren(card);
+    })();
+  </script>
+</body>
+</html>
